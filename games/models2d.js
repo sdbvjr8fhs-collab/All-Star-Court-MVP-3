@@ -498,3 +498,90 @@ export function drawCollisionDebugOverlay(ctx, {
 }
 
 
+/**
+ * 產生房間選角畫面專用的 2D 運動員 SVG 角色模型預覽
+ */
+export function buildCharacterModelSVG(player) {
+  const ns = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs = {}) => {
+    const node = document.createElementNS(ns, tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+    return node;
+  };
+  const svg = el("svg", { viewBox: "0 0 96 108", role: "img", "aria-label": `${player.name} 二維角色模型` });
+  const color = player.avatar?.color ?? "#3b82f6";
+  const accent = player.avatar?.accent ?? "#ffc857";
+  const num = player.avatar?.number ?? "1";
+  const sport = player.sport ?? "tableTennis";
+
+  svg.append(
+    el("ellipse", { cx: 48, cy: 98, rx: 26, ry: 6, fill: "rgba(0,0,0,0.42)" }),
+    el("circle", { cx: 48, cy: 54, r: 40, fill: `${color}22`, stroke: `${accent}88`, "stroke-width": 1.6, "stroke-dasharray": "4 3" })
+  );
+
+  svg.append(
+    el("rect", { x: 35, y: 74, width: 9, height: 18, rx: 4, fill: "#1e293b" }),
+    el("rect", { x: 52, y: 74, width: 9, height: 18, rx: 4, fill: "#1e293b" }),
+    el("rect", { x: 33, y: 90, width: 13, height: 7, rx: 3.5, fill: "#f8fafc" }),
+    el("rect", { x: 50, y: 90, width: 13, height: 7, rx: 3.5, fill: "#f8fafc" }),
+    el("rect", { x: 35, y: 93, width: 9, height: 2, rx: 1, fill: accent }),
+    el("rect", { x: 52, y: 93, width: 9, height: 2, rx: 1, fill: accent })
+  );
+
+  svg.append(
+    el("rect", { x: 18, y: 42, width: 11, height: 24, rx: 5.5, fill: "#f0c8a0", transform: "rotate(14 23 44)" }),
+    el("rect", { x: 67, y: 38, width: 11, height: 24, rx: 5.5, fill: "#f0c8a0", transform: "rotate(-22 72 42)" })
+  );
+
+  svg.append(
+    el("path", { d: "M29 41 Q48 34 67 41 L64 70 L32 70 Z", fill: color, stroke: accent, "stroke-width": 1.8 }),
+    el("rect", { x: 31, y: 68, width: 34, height: 13, rx: 4, fill: "#0f172a", stroke: `${accent}88`, "stroke-width": 1 }),
+    el("path", { d: "M41 38 Q48 45 55 38", fill: "none", stroke: "#ffffff", "stroke-width": 2 })
+  );
+
+  const numText = el("text", { x: 48, y: 61, fill: "#ffffff", "font-size": 15, "font-weight": 900, "text-anchor": "middle", "font-family": "system-ui" });
+  numText.textContent = num;
+  svg.append(numText);
+
+  svg.append(
+    el("circle", { cx: 48, cy: 25, r: 13, fill: "#f2cfb0", stroke: "rgba(0,0,0,0.2)", "stroke-width": 1 }),
+    el("path", { d: "M35 23 Q37 9 48 10 Q59 9 61 23 Q54 16 48 17 Q42 16 35 23 Z", fill: "#1e293b" }),
+    el("rect", { x: 35, y: 19, width: 26, height: 3.5, rx: 1.75, fill: accent }),
+    el("circle", { cx: 43.5, cy: 26.5, r: 1.6, fill: "#0f172a" }),
+    el("circle", { cx: 52.5, cy: 26.5, r: 1.6, fill: "#0f172a" }),
+    el("path", { d: "M44 31 Q48 34 52 31", fill: "none", stroke: "#9a3412", "stroke-width": 1.4, "stroke-linecap": "round" })
+  );
+
+  if (sport === "tableTennis" || sport === "pickleball") {
+    svg.append(
+      el("rect", { x: 74, y: 31, width: 4, height: 10, rx: 1.5, fill: "#b45309", transform: "rotate(-18 76 36)" }),
+      el("ellipse", { cx: 80, cy: 24, rx: 8, ry: 9.5, fill: sport === "tableTennis" ? "#ef4444" : accent, stroke: "#fff", "stroke-width": 1.4, transform: "rotate(-18 80 24)" })
+    );
+  } else if (sport === "tennis" || sport === "badminton") {
+    svg.append(
+      el("line", { x1: 75, y1: 39, x2: 81, y2: 24, stroke: "#e2e8f0", "stroke-width": 2.2 }),
+      el("ellipse", { cx: 83, cy: 17, rx: 7, ry: 9.5, fill: "rgba(255,255,255,0.22)", stroke: accent, "stroke-width": 2.2, transform: "rotate(18 83 17)" })
+    );
+  } else if (sport === "baseball") {
+    svg.append(el("path", { d: "M73 39 L86 12 L90 14 L77 41 Z", fill: "#b45309", stroke: "#78350f", "stroke-width": 1 }));
+  } else if (sport === "golf") {
+    svg.append(
+      el("line", { x1: 76, y1: 42, x2: 85, y2: 92, stroke: "#cbd5e1", "stroke-width": 2 }),
+      el("rect", { x: 82, y: 89, width: 9, height: 4.5, rx: 2, fill: "#475569" })
+    );
+  } else if (sport === "billiards") {
+    svg.append(
+      el("line", { x1: 68, y1: 54, x2: 89, y2: 12, stroke: "#d6a46c", "stroke-width": 2.8 }),
+      el("line", { x1: 88, y1: 14, x2: 90, y2: 10, stroke: "#38bdf8", "stroke-width": 2.8 })
+    );
+  } else {
+    const bColor = sport === "basketball" ? "#f97316" : sport === "football" ? "#f8fafc" : "#facc15";
+    svg.append(
+      el("circle", { cx: 79, cy: 36, r: 8.5, fill: bColor, stroke: "#1e293b", "stroke-width": 1.3 }),
+      el("path", { d: "M71 36 Q79 30 87 36", fill: "none", stroke: "#1e293b", "stroke-width": 1 })
+    );
+  }
+
+  return svg;
+}
+

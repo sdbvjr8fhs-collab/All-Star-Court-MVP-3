@@ -1,4 +1,5 @@
 import { PLAYERS, SPORTS_CONFIG, getCharacter, getPlayersBySport } from "./players.js";
+import { buildCharacterModelSVG } from "./games/models2d.js";
 import {
   isDemoMode, ensureSignedIn, createRoom, joinRoom, listenRoom, listenOwnJoinRequest,
   listenHostRequests, listenHostLeaves, hostAcceptJoin, hostAddAI,
@@ -125,8 +126,8 @@ function renderCharacterDetail() {
     return;
   }
   ui.characterDetail.textContent = `${player.name}｜${player.role}｜被動：${player.passive.name}（${player.passive.effect}）｜必殺：${player.skill.name}（${player.skill.effect}）｜SP ${player.spRate.toFixed(2)}×`;
-  ui.characterAvatar.textContent = `${player.avatar.number}\n${player.avatar.initials}`;
-  ui.characterAvatar.style.background = `linear-gradient(145deg, ${player.avatar.color}, ${player.avatar.color}bb)`;
+  ui.characterAvatar.replaceChildren(buildCharacterModelSVG(player));
+  ui.characterAvatar.style.background = `radial-gradient(circle at 50% 35%, ${player.avatar.color}55, #0d1527 78%)`;
   ui.characterAvatar.style.borderColor = player.avatar.accent;
   renderStatsRadar(player);
 }
