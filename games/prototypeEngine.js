@@ -1,4 +1,5 @@
 import { getCharacter } from "../players.js";
+import { createSportSimulation } from "./sim2d.js";
 
 const WIDTH = 800;
 const HEIGHT = 420;
@@ -69,41 +70,12 @@ function drawScene(ctx, profile, state) {
   } else if (profile.scene === "billiards") {
     ctx.fillStyle = "#78492e"; ctx.fillRect(25, 25, WIDTH - 50, HEIGHT - 50);
     ctx.fillStyle = colors.surface; ctx.fillRect(45, 45, WIDTH - 90, HEIGHT - 90);
+    ctx.strokeStyle = "rgba(255,255,255,0.16)"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(220, 45); ctx.lineTo(220, HEIGHT - 45); ctx.stroke();
     for (const [x, y] of [[45,45],[WIDTH/2,45],[WIDTH-45,45],[45,HEIGHT-45],[WIDTH/2,HEIGHT-45],[WIDTH-45,HEIGHT-45]]) {
-      ctx.fillStyle = "#111"; ctx.beginPath(); ctx.arc(x, y, 15, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#111"; ctx.beginPath(); ctx.arc(x, y, 16, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#b45309"; ctx.lineWidth = 2; ctx.stroke();
     }
-    for (const [x, y, color] of [[270,205,"#fff"],[390,175,"#f43f5e"],[425,218,"#eab308"],[470,165,"#3b82f6"],[465,250,"#a855f7"]]) {
-      ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, 14, 0, Math.PI * 2); ctx.fill();
-    }
-  }
-
-  // 每種運動有自己的球具圖形，用幾何圖案維持輕量並避免外部美術素材依賴。
-  const cx = WIDTH / 2;
-  const cy = HEIGHT / 2 + 2;
-  ctx.fillStyle = colors.accent;
-  if (profile.scene === "badminton") {
-    ctx.beginPath(); ctx.ellipse(cx, cy, 13, 22, 0, Math.PI, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx - 12, cy); ctx.lineTo(cx, cy + 20); ctx.lineTo(cx + 12, cy); ctx.stroke();
-  } else if (profile.scene === "basketball" || profile.scene === "football" || profile.scene === "baseball") {
-    ctx.beginPath(); ctx.arc(cx, cy, 18, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = "rgba(20,20,20,.8)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, 10, -.9, 1.1); ctx.stroke();
-  } else {
-    ctx.beginPath(); ctx.arc(cx, cy, 14, 0, Math.PI * 2); ctx.fill();
-  }
-  ctx.fillStyle = "rgba(8,13,25,.78)";
-  ctx.fillRect(88, 92, WIDTH - 176, 104);
-  ctx.fillStyle = "#fff";
-  ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  ctx.font = "bold 23px system-ui";
-  ctx.fillText(profile.title, WIDTH / 2, 118);
-  ctx.font = "bold 18px system-ui";
-  ctx.fillText(state.prompt || profile.prompts[0].text, WIDTH / 2, 158, WIDTH - 210);
-  ctx.font = "bold 35px system-ui";
-  ctx.fillStyle = "#54a1ff"; ctx.fillText(String(state.scoreBlue ?? 0), WIDTH * .28, 240);
-  ctx.fillStyle = "#ff7272"; ctx.fillText(String(state.scoreRed ?? 0), WIDTH * .72, 240);
-  if (state.lastResult) {
-    ctx.font = "bold 15px system-ui"; ctx.fillStyle = colors.accent;
-    ctx.fillText(state.lastResult, WIDTH / 2, 224);
   }
 }
 
@@ -124,7 +96,9 @@ export function createPrototypeEngine(profile, { canvas, team, uid, players, cho
   let expectedAction = profile.prompts[0].expected;
   let lastAiRound = { blue: -1, red: -1 };
   let finishSent = false;
+  let debugCollision = false;
   const ctx = canvas.getContext("2d");
+  const sim = createSportSimulation({ ...profile, getCharacter });
 
   function resize() {
     const box = canvas.getBoundingClientRect();
@@ -135,30 +109,10 @@ export function createPrototypeEngine(profile, { canvas, team, uid, players, cho
     ctx.setTransform(canvas.width / WIDTH, 0, 0, canvas.height / HEIGHT, 0, 0);
   }
 
-  function drawPlayerMarker(teamName) {
-    const uidForTeam = teamName === "blue" ? state.activeBlueUid : state.activeRedUid;
-    const player = Object.values(playersState).find((candidate) => candidate.uid === uidForTeam);
-    const character = getCharacter(choicesState[uidForTeam]?.characterId);
-    if (!player || !character) return;
-    const x = teamName === "blue" ? 96 : WIDTH - 96;
-    const y = HEIGHT - 82;
-    const active = state[teamName === "blue" ? "spBlue" : "spRed"] >= 100;
-    ctx.save();
-    ctx.beginPath(); ctx.arc(x, y, 31, 0, Math.PI * 2);
-    ctx.fillStyle = character.avatar.color; ctx.fill();
-    ctx.lineWidth = active ? 5 : 3;
-    ctx.strokeStyle = active ? "#ffc857" : character.avatar.accent;
-    if (active) { ctx.shadowColor = "#ffc857"; ctx.shadowBlur = 18; }
-    ctx.stroke(); ctx.shadowBlur = 0;
-    ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.font = "bold 15px system-ui"; ctx.fillText(character.avatar.initials, x, y);
-    ctx.font = "bold 11px system-ui"; ctx.fillText(player.name.slice(0, 12), x, y + 43, 150);
-    ctx.restore();
-  }
-
   function render() {
-    resize(); drawScene(ctx, profile, state);
-    drawPlayerMarker("blue"); drawPlayerMarker("red");
+    resize();
+    drawScene(ctx, profile, state);
+    sim.renderOverlay(ctx, state, playersState, choicesState, debugCollision);
   }
 
   function teamRoster(teamName) {
@@ -345,8 +299,10 @@ export function createPrototypeEngine(profile, { canvas, team, uid, players, cho
       skillArmed.delete(player.team);
       statFor(player.uid).actionsCorrect += 1;
       award(player, skillReady, action);
+      sim.triggerAction(player.team, action, true);
     } else {
       statFor(player.uid).actionsWrong += 1;
+      sim.triggerAction(player.team, action, false);
       if (profile.rules.kind === "golf") {
         const scoreKey = player.team === "blue" ? "scoreBlue" : "scoreRed";
         const defense = getCharacter(choicesState[player.uid]?.characterId)?.stats?.defense ?? 70;
@@ -447,10 +403,10 @@ export function createPrototypeEngine(profile, { canvas, team, uid, players, cho
 
   function tick(timestamp) {
     if (stopped) return;
+    const dt = lastFrame ? Math.min((timestamp - lastFrame) / 1000, 0.033) : 0;
+    lastFrame = timestamp;
     if (authority) {
       const now = Date.now();
-      const dt = lastFrame ? Math.min((timestamp - lastFrame) / 1000, .05) : 0;
-      lastFrame = timestamp;
       if (state.countdownEndsAt && now < state.countdownEndsAt) {
         state.prompt = `比賽倒數 ${Math.ceil((state.countdownEndsAt - now) / 1000)}`;
       } else {
@@ -463,8 +419,8 @@ export function createPrototypeEngine(profile, { canvas, team, uid, players, cho
         onState({ ...state });
       }
       if (state.winner && !finishSent) { finishSent = true; onFinish(state.winner); }
-      void dt;
     }
+    sim.step(dt, state, playersState);
     render();
     frame = requestAnimationFrame(tick);
   }
@@ -478,6 +434,7 @@ export function createPrototypeEngine(profile, { canvas, team, uid, players, cho
     if (authority && !state.winner && (!state.roundEndsAt || state.roundEndsAt < Date.now())) beginRound(Date.now());
     if (authority && state.roundEndsAt > Date.now()) expectedAction = profile.prompts[state.promptIndex % profile.prompts.length].expected;
   }
+  function setDebugCollision(enabled) { debugCollision = Boolean(enabled); }
   function start(initial) {
     stopped = false;
     if (initial) state = { ...initial };
@@ -490,7 +447,7 @@ export function createPrototypeEngine(profile, { canvas, team, uid, players, cho
     setInputs(next) { inputs = next ?? {}; },
     setPlayers(next) { playersState = next ?? {}; },
     setChoices(next) { choicesState = next ?? {}; },
-    setAuthority,
+    setAuthority, setDebugCollision,
     sendInput(direction, skill = false) { onInput(direction, skill); },
     sendAction(action) { onInput(null, false, action); },
     getState() { return { ...state }; },
