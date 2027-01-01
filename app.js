@@ -18,7 +18,7 @@ const ui = {
   ready: $("ready-button"), addAI: $("add-ai-button"), aiTeamField: $("ai-team-field"), aiTeam: $("ai-team-select"),
   aiDifficultyField: $("ai-difficulty-field"), aiDifficulty: $("ai-difficulty-select"), start: $("start-button"),
   blueScore: $("blue-score"), redScore: $("red-score"), spLabel: $("sp-label"),
-  spFill: $("sp-fill"), skill: $("skill-button"), result: $("result-banner"), canvas: $("court"),
+  spFill: $("sp-fill"), skill: $("skill-button"), debugToggle: $("collision-debug-toggle"), result: $("result-banner"), canvas: $("court"),
   characterDetail: $("character-detail"), characterAvatar: $("character-avatar"), statsRadar: $("stats-radar"),
   rule: $("sport-rule"), prompt: $("game-prompt"), help: $("game-help"), actions: $("game-actions"),
   resultScreen: $("result-screen"), resultTitle: $("result-title"), resultScore: $("result-score"), mvpSummary: $("mvp-summary"),
@@ -56,6 +56,7 @@ const disconnectedSince = new Map();
 const playerCleanupTimers = new Map();
 let gameStatusSeen = "";
 let lastScoreSignature = "";
+let debugCollisionEnabled = false;
 
 function playScoreEffect() {
   try {
@@ -508,6 +509,7 @@ async function mountGame() {
         }
       });
       game.setAuthority(isHost);
+      game.setDebugCollision?.(debugCollisionEnabled);
       game.setInputs(roomState.inputs);
       game.start(roomState.gameState);
       showOnly(ui.game);
@@ -684,6 +686,13 @@ $("leave-button").addEventListener("click", (event) => withBusy(event.currentTar
 
 ui.skill.addEventListener("click", () => {
   if (game && !ui.skill.disabled) game.sendInput(inputDirection, true);
+});
+
+ui.debugToggle?.addEventListener("click", () => {
+  debugCollisionEnabled = !debugCollisionEnabled;
+  ui.debugToggle.classList.toggle("active", debugCollisionEnabled);
+  ui.debugToggle.setAttribute("aria-pressed", String(debugCollisionEnabled));
+  game?.setDebugCollision?.(debugCollisionEnabled);
 });
 
 window.addEventListener("keydown", (event) => {
